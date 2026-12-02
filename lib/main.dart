@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'features/prestamos/solicitud_prestamo_page.dart';
+
 void main() {
   runApp(const MyApp());
 }
@@ -108,6 +110,17 @@ class _MyHomePageState extends State<MyHomePage> {
             Text(
               '$_counter',
               style: Theme.of(context).textTheme.headlineMedium,
+            ),
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (context) => const SolicitudPrestamoPage(),
+                  ),
+                );
+              },
+              child: const Text('Solicitar préstamo'),
             ),
           ],
         ),
