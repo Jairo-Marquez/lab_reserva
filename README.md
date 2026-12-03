@@ -34,7 +34,9 @@ Proyecto de Programación Móvil II, Univalle.
 ## Base de datos
 
 El esquema está en `supabase/migrations/`. Para un proyecto nuevo de
-Supabase se pega en el *SQL Editor* y se ejecuta una vez.
+Supabase se pega cada archivo en el *SQL Editor*, en orden de fecha, y se
+ejecuta una vez. `20261203_permisos_api.sql` da a los usuarios con sesión
+permiso sobre las tablas; sin él la app muestra «No tienes permiso».
 
 | Tabla | Contenido | Quién escribe |
 | --- | --- | --- |
