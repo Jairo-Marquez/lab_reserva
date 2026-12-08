@@ -1,30 +1,23 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
-import '../../core/errores.dart';
-import 'auth_service.dart';
+import '../../core/validaciones.dart';
+import 'login_viewmodel.dart';
 
-/// Inicio de sesión y registro de estudiantes y encargados.
-class LoginPage extends StatefulWidget {
-  const LoginPage({super.key, this.servicio});
-
-  /// Permite inyectar el servicio en pruebas.
-  final AuthService? servicio;
+/// Inicio de sesión y registro. La lógica está en [LoginViewModel].
+class LoginView extends StatefulWidget {
+  const LoginView({super.key});
 
   @override
-  State<LoginPage> createState() => _LoginPageState();
+  State<LoginView> createState() => _LoginViewState();
 }
 
-class _LoginPageState extends State<LoginPage> {
+class _LoginViewState extends State<LoginView> {
   final _formKey = GlobalKey<FormState>();
   final _nombre = TextEditingController();
   final _correo = TextEditingController();
   final _contrasena = TextEditingController();
-
-  late final AuthService _servicio = widget.servicio ?? AuthService();
-
-  bool _modoRegistro = false;
   bool _ocultarContrasena = true;
-  bool _cargando = false;
 
   @override
   void dispose() {
@@ -34,41 +27,31 @@ class _LoginPageState extends State<LoginPage> {
     super.dispose();
   }
 
-  Future<void> _enviar() async {
+  Future<void> _enviar(LoginViewModel vm) async {
     if (!_formKey.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
-    setState(() => _cargando = true);
-    try {
-      if (_modoRegistro) {
-        await _servicio.registrarse(
-          nombre: _nombre.text,
-          correo: _correo.text,
-          contrasena: _contrasena.text,
-        );
-      } else {
-        await _servicio.iniciarSesion(
-          correo: _correo.text,
-          contrasena: _contrasena.text,
-        );
-      }
-      // AuthGate escucha la sesión y cambia de pantalla.
-    } catch (error) {
-      if (!mounted) return;
+    final ok = await vm.enviar(
+      nombre: _nombre.text,
+      correo: _correo.text,
+      contrasena: _contrasena.text,
+    );
+    final error = vm.tomarError();
+    if (!ok && error != null && mounted) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(mensajeDeError(error))));
-    } finally {
-      if (mounted) setState(() => _cargando = false);
+          .showSnackBar(SnackBar(content: Text(error)));
     }
   }
 
-  void _cambiarModo() {
-    setState(() => _modoRegistro = !_modoRegistro);
+  void _cambiarModo(LoginViewModel vm) {
+    vm.cambiarModo();
     _formKey.currentState?.reset();
   }
 
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
+    final vm = context.watch<LoginViewModel>();
+    final registro = vm.modoRegistro;
 
     return Scaffold(
       body: SafeArea(
@@ -94,14 +77,14 @@ class _LoginPageState extends State<LoginPage> {
                       style: tema.textTheme.headlineMedium,
                     ),
                     Text(
-                      _modoRegistro
+                      registro
                           ? 'Crea tu cuenta de estudiante'
                           : 'Préstamo de equipos de laboratorio',
                       textAlign: TextAlign.center,
                       style: tema.textTheme.bodyMedium,
                     ),
                     const SizedBox(height: 32),
-                    if (_modoRegistro) ...[
+                    if (registro) ...[
                       TextFormField(
                         key: const Key('campo_nombre'),
                         controller: _nombre,
@@ -112,10 +95,7 @@ class _LoginPageState extends State<LoginPage> {
                           prefixIcon: Icon(Icons.person_outline),
                           border: OutlineInputBorder(),
                         ),
-                        validator: (valor) =>
-                            (valor == null || valor.trim().isEmpty)
-                            ? 'Escribe tu nombre.'
-                            : null,
+                        validator: validarNombre,
                       ),
                       const SizedBox(height: 16),
                     ],
@@ -130,15 +110,7 @@ class _LoginPageState extends State<LoginPage> {
                         prefixIcon: Icon(Icons.email_outlined),
                         border: OutlineInputBorder(),
                       ),
-                      validator: (valor) {
-                        final correo = valor?.trim() ?? '';
-                        if (correo.isEmpty) return 'Escribe tu correo.';
-                        if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
-                            .hasMatch(correo)) {
-                          return 'El correo no es válido.';
-                        }
-                        return null;
-                      },
+                      validator: validarCorreo,
                     ),
                     const SizedBox(height: 16),
                     TextFormField(
@@ -146,7 +118,7 @@ class _LoginPageState extends State<LoginPage> {
                       controller: _contrasena,
                       obscureText: _ocultarContrasena,
                       textInputAction: TextInputAction.done,
-                      onFieldSubmitted: (_) => _cargando ? null : _enviar(),
+                      onFieldSubmitted: (_) => vm.cargando ? null : _enviar(vm),
                       decoration: InputDecoration(
                         labelText: 'Contraseña',
                         prefixIcon: const Icon(Icons.lock_outline),
@@ -165,31 +137,24 @@ class _LoginPageState extends State<LoginPage> {
                           ),
                         ),
                       ),
-                      validator: (valor) {
-                        if (valor == null || valor.isEmpty) {
-                          return 'Escribe tu contraseña.';
-                        }
-                        if (_modoRegistro && valor.length < 6) {
-                          return 'Usa al menos 6 caracteres.';
-                        }
-                        return null;
-                      },
+                      validator: (valor) =>
+                          validarContrasena(valor, esRegistro: registro),
                     ),
                     const SizedBox(height: 24),
                     FilledButton(
-                      onPressed: _cargando ? null : _enviar,
-                      child: _cargando
+                      onPressed: vm.cargando ? null : () => _enviar(vm),
+                      child: vm.cargando
                           ? const SizedBox.square(
                               dimension: 20,
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
-                          : Text(_modoRegistro ? 'Crear cuenta' : 'Ingresar'),
+                          : Text(registro ? 'Crear cuenta' : 'Ingresar'),
                     ),
                     const SizedBox(height: 8),
                     TextButton(
-                      onPressed: _cargando ? null : _cambiarModo,
+                      onPressed: vm.cargando ? null : () => _cambiarModo(vm),
                       child: Text(
-                        _modoRegistro
+                        registro
                             ? '¿Ya tienes cuenta? Inicia sesión'
                             : '¿No tienes cuenta? Regístrate',
                       ),

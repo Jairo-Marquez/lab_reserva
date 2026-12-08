@@ -1,39 +1,77 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'app/router.dart';
 import 'core/supabase_config.dart';
-import 'features/auth/auth_gate.dart';
+import 'data/repositories/auth_repository.dart';
+import 'data/repositories/catalogo_repository.dart';
+import 'data/repositories/perfil_repository.dart';
+import 'ui/catalogo/catalogo_viewmodel.dart';
+import 'ui/sesion/sesion_viewmodel.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  if (SupabaseConfig.estaConfigurado) {
-    await Supabase.initialize(
-      url: SupabaseConfig.url,
-      publishableKey: SupabaseConfig.publishableKey,
-    );
+  if (!SupabaseConfig.estaConfigurado) {
+    runApp(const _ConfiguracionFaltante());
+    return;
   }
-  runApp(const LabReservaApp());
+  await Supabase.initialize(
+    url: SupabaseConfig.url,
+    publishableKey: SupabaseConfig.publishableKey,
+  );
+  runApp(
+    MultiProvider(
+      providers: [
+        // Capa de datos (Repository).
+        Provider<AuthRepository>(create: (_) => SupabaseAuthRepository()),
+        Provider(create: (_) => PerfilRepository()),
+        Provider(create: (_) => CatalogoRepository()),
+        // Estado compartido entre pantallas (ViewModel).
+        ChangeNotifierProvider(
+          create: (context) => SesionViewModel(
+            context.read<AuthRepository>(),
+            context.read<PerfilRepository>(),
+          ),
+        ),
+        ChangeNotifierProvider(
+          create: (context) =>
+              CatalogoViewModel(context.read<CatalogoRepository>()),
+        ),
+      ],
+      child: const LabReservaApp(),
+    ),
+  );
 }
 
-class LabReservaApp extends StatelessWidget {
-  const LabReservaApp({super.key, this.inicio});
+final temaLabReserva = ThemeData(
+  colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF1E5AA8)),
+);
 
-  /// Pantalla inicial; las pruebas la reemplazan para no depender de Supabase.
-  final Widget? inicio;
+class LabReservaApp extends StatefulWidget {
+  const LabReservaApp({super.key});
+
+  @override
+  State<LabReservaApp> createState() => _LabReservaAppState();
+}
+
+class _LabReservaAppState extends State<LabReservaApp> {
+  late final GoRouter _router = crearRouter(context.read<SesionViewModel>());
+
+  @override
+  void dispose() {
+    _router.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
+    return MaterialApp.router(
       title: 'LabReserva',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF1E5AA8)),
-      ),
-      home:
-          inicio ??
-          (SupabaseConfig.estaConfigurado
-              ? const AuthGate()
-              : const _ConfiguracionFaltante()),
+      theme: temaLabReserva,
+      routerConfig: _router,
     );
   }
 }
@@ -43,15 +81,17 @@ class _ConfiguracionFaltante extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(
-      body: Center(
-        child: Padding(
-          padding: EdgeInsets.all(24),
-          child: Text(
-            'Falta la configuración de Supabase.\n\n'
-            'Ejecuta la app con:\n'
-            'flutter run --dart-define-from-file=config/supabase.json',
-            textAlign: TextAlign.center,
+    return const MaterialApp(
+      home: Scaffold(
+        body: Center(
+          child: Padding(
+            padding: EdgeInsets.all(24),
+            child: Text(
+              'Falta la configuración de Supabase.\n\n'
+              'Ejecuta la app con:\n'
+              'flutter run --dart-define-from-file=config/supabase.json',
+              textAlign: TextAlign.center,
+            ),
           ),
         ),
       ),

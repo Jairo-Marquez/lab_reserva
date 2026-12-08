@@ -1,6 +1,6 @@
-import 'package:flutter_test/flutter_test.dart';
+﻿import 'package:flutter_test/flutter_test.dart';
 import 'package:lab_reserva/core/formato.dart';
-import 'package:lab_reserva/features/catalogo/equipo.dart';
+import 'package:lab_reserva/data/models/equipo.dart';
 
 void main() {
   const arduino = Equipo(
