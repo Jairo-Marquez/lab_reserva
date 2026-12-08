@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>LabReserva - Informe del proyecto final</title>
+<style>
+  @page { size: A4; margin: 15mm 16mm; }
+  body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10pt; line-height: 1.35; color: #1d1d1f; }
+  h1 { font-size: 17pt; margin: 0 0 2px; }
+  h2 { font-size: 11.5pt; margin: 12px 0 4px; border-bottom: 1px solid #c8c8cc; padding-bottom: 2px; }
+  p { margin: 3px 0 5px; }
+  ul { margin: 2px 0 5px; padding-left: 18px; }
+  li { margin: 1px 0; }
+  table { border-collapse: collapse; width: 100%; margin: 4px 0 6px; font-size: 9pt; }
+  th, td { border: 1px solid #b9b9be; padding: 3px 5px; vertical-align: top; text-align: left; }
+  th { background: #eef0f4; }
+  table, tr { break-inside: avoid; }
+  code { font-family: Consolas, monospace; font-size: 8.8pt; }
+  .sub { color: #555; margin-bottom: 8px; }
+  .capturas { display: flex; gap: 8px; justify-content: space-between; margin: 6px 0; }
+  .capturas figure { margin: 0; text-align: center; font-size: 8pt; color: #444; }
+  .capturas img { height: 210px; border: 1px solid #ccc; border-radius: 6px; }
+  .ok { color: #11743b; font-weight: 600; }
+</style>
+</head>
+<body>
+
+<h1>LabReserva: préstamo de equipos de laboratorio</h1>
+<p class="sub">Programación Móvil II, Univalle. Proyecto final en Flutter.
+Repositorio: <code>github.com/Jairo-Marquez/lab_reserva</code>.
+Trello: <code>trello.com/b/keC2YbLY/labreserva</code>.</p>
+
+<h2>Objetivo</h2>
+<p>Reemplazar el registro en papel de los préstamos de equipos de laboratorio
+por una aplicación móvil. Con ella, el estudiante consulta qué equipos están
+libres en sus fechas y los solicita. El encargado aprueba, entrega y registra
+las devoluciones, y el sistema evita que un mismo equipo se preste dos veces
+en fechas cruzadas.</p>
+
+<h2>Integrantes</h2>
+<ul>
+  <li><b>Jairo Marquez</b>: Git Master. Autenticación, catálogo, arquitectura
+      MVVM y rutas, módulo de préstamos, favoritos locales, mapa y fotos.</li>
+  <li><b>Santiago Soria</b>: pantalla inicial de solicitud de préstamo (primera
+      entrega), integrada y ampliada en el módulo de préstamos.</li>
+</ul>
+
+<h2>Funciones principales</h2>
+<ul>
+  <li><b>Autenticación</b> con Supabase Auth (correo y contraseña). Las rutas se
+      protegen con un <code>redirect</code> de go_router. Sin sesión, la app solo
+      muestra <code>/login</code>. Las rutas de alta y edición de equipos solo
+      abren para el rol encargado. En Postgres, Row Level Security repite la
+      misma regla.</li>
+  <li><b>Catálogo en la nube</b> (Supabase) con búsqueda, filtro por estado y
+      disponibilidad en un rango de fechas. El encargado puede dar de alta,
+      editar y eliminar equipos.</li>
+  <li><b>Préstamos.</b> El estudiante envía una solicitud, que pasa por los
+      estados pendiente → aprobado → entregado → devuelto. También puede
+      rechazarse. La app tiene vistas de pendientes, activos e historial.</li>
+  <li><b>Favoritos sin conexión</b> en SQLite local (<code>sqflite</code>).</li>
+  <li><b>Mapa OpenStreetMap</b> (<code>flutter_map</code>). Muestra un marcador
+      por laboratorio y su lista de equipos, con la atribución © OpenStreetMap
+      visible. El encargado marca la ubicación tocando el mapa.</li>
+  <li><b>Fotos en Cloudinary.</b> Se toman con la cámara o se eligen de la
+      galería, y se suben con un <i>upload preset</i> sin firma. La app no
+      contiene el API secret.</li>
+  <li><b>Experiencia de uso.</b> Indicadores de carga, validaciones de
+      formularios (código <code>ABC-123</code>, fechas no pasadas, máximo 30
+      días) y mensajes de error en español con botón de reintento.</li>
+</ul>
+<p><b>Arquitectura:</b> MVVM. Los repositorios (<code>lib/data</code>) alimentan
+ViewModels con <code>ChangeNotifier</code>, y estos a las vistas
+(<code>lib/ui</code>), unidos con <code>provider</code>. go_router define ocho
+pantallas: login, catálogo, detalle, formulario, solicitud, mapa, préstamos y
+favoritos. Las cuatro principales están en pestañas
+(<code>StatefulShellRoute</code>). Para autenticación se usó Supabase Auth en
+lugar de Firebase Auth, porque la base en la nube ya es Supabase y así sus
+políticas RLS usan el mismo usuario.</p>
+
+<div class="capturas">
+  <figure><img src="capturas/catalogo.png" alt=""><figcaption>Catálogo (nube)</figcaption></figure>
+  <figure><img src="capturas/mapa.png" alt=""><figcaption>Mapa OSM</figcaption></figure>
+  <figure><img src="capturas/foto.png" alt=""><figcaption>Foto en Cloudinary</figcaption></figure>
+  <figure><img src="capturas/solicitud.png" alt=""><figcaption>Solicitud enviada</figcaption></figure>
+  <figure><img src="capturas/favoritos.png" alt=""><figcaption>Favoritos (SQLite)</figcaption></figure>
+</div>
+
+<h2>Esquema de base de datos</h2>
+<table>
+  <tr><th>Tabla</th><th>Campos</th><th>Reglas</th></tr>
+  <tr><td><b>perfiles</b> (nube)</td>
+      <td><code>id</code> (uuid, FK auth.users), <code>nombre</code>, <code>rol</code></td>
+      <td>rol ∈ {estudiante, encargado}. Se crea con un trigger al registrarse.</td></tr>
+  <tr><td><b>equipos</b> (nube)</td>
+      <td><code>id</code>, <code>codigo</code> (único), <code>nombre</code>, <code>categoria</code>,
+          <code>laboratorio</code>, <code>descripcion</code>, <code>estado</code>,
+          <code>foto_url</code>, <code>latitud</code>, <code>longitud</code></td>
+      <td>estado ∈ {disponible, mantenimiento, baja}. <code>foto_url</code> debe
+          ser de res.cloudinary.com. Latitud y longitud van juntas. Solo el
+          encargado escribe.</td></tr>
+  <tr><td><b>prestamos</b> (nube)</td>
+      <td><code>id</code>, <code>equipo_id</code> (FK), <code>estudiante_id</code> (FK perfiles),
+          <code>fecha_inicio</code>, <code>fecha_devolucion</code>, <code>estado</code>, <code>creado_en</code></td>
+      <td>La devolución no puede ser anterior al inicio. La restricción de
+          exclusión <code>prestamos_sin_cruce</code> impide dos préstamos
+          activos del mismo equipo en fechas cruzadas. El estudiante solo crea
+          solicitudes pendientes, y solo el encargado cambia el estado.</td></tr>
+  <tr><td><b>favoritos</b> (SQLite local)</td>
+      <td><code>usuario_id</code>, <code>equipo_id</code>, <code>codigo</code>, <code>nombre</code>,
+          <code>laboratorio</code>, <code>guardado_en</code></td>
+      <td>Clave primaria (usuario_id, equipo_id). Cada usuario ve solo sus
+          favoritos.</td></tr>
+</table>
+
+<h2>Aportes del equipo</h2>
+<table>
+  <tr><th>Integrante</th><th>Responsabilidad</th><th>Tarjeta Trello</th><th>Commits / PR</th><th>Resultado verificable</th></tr>
+  <tr><td>Santiago Soria</td><td>Pantalla inicial de solicitud de préstamo</td><td>Solicitud de préstamo</td>
+      <td><code>fbc5f27</code> (rama <code>solicitud-prestamo</code>)</td>
+      <td>Su pantalla es la base de <code>solicitud_prestamo_view.dart</code>, que la acredita.</td></tr>
+  <tr><td>Jairo Marquez</td><td>Esquema Supabase, autenticación y catálogo</td><td>Autenticación y catálogo</td>
+      <td>PR #1 · <code>c80d8cc</code>…<code>ddd38e4</code></td>
+      <td>Login con roles; catálogo con disponibilidad por fechas.</td></tr>
+  <tr><td>Jairo Marquez</td><td>MVVM y go_router</td><td>Arquitectura MVVM y rutas</td>
+      <td>PR #2 · <code>d563b96</code></td>
+      <td>4 pestañas y redirección por sesión y rol.</td></tr>
+  <tr><td>Jairo Marquez</td><td>Módulo de préstamos</td><td>Préstamos: solicitar, aprobar, historial</td>
+      <td>PR #3 · <code>68c7766</code>, <code>bad0d51</code></td>
+      <td>Prueba 2: la nube rechaza fechas cruzadas.</td></tr>
+  <tr><td>Jairo Marquez</td><td>Base local SQLite</td><td>Favoritos sin conexión</td>
+      <td>PR #4 · <code>8c4221d</code></td>
+      <td>Prueba 3: los favoritos persisten al reabrir.</td></tr>
+  <tr><td>Jairo Marquez</td><td>Mapa OSM y fotos Cloudinary</td><td>Mapa y fotos de equipos</td>
+      <td>PR #5 · <code>07dc4ca</code>, <code>135df8d</code>, <code>6101fa5</code></td>
+      <td>Prueba 3: foto subida y visible; marcadores por laboratorio.</td></tr>
+</table>
+
+<h2>Pruebas</h2>
+<table>
+  <tr><th>#</th><th>Prueba</th><th>Pasos</th><th>Resultado esperado</th><th>Resultado obtenido</th></tr>
+  <tr><td>1</td><td>Función protegida y validaciones</td>
+      <td>Entrar como estudiante. Abrir un equipo. Pulsar «Revisar solicitud» sin fechas.</td>
+      <td>El estudiante no ve agregar, editar ni eliminar. El formulario pide ambas fechas.</td>
+      <td class="ok">Correcto. Solo aparece «Solicitar préstamo», y se muestran los mensajes «Selecciona la fecha de inicio/devolución».</td></tr>
+  <tr><td>2</td><td>Préstamo con fechas cruzadas</td>
+      <td>El Arduino Uno tiene un préstamo aprobado del 05/12 al 08/12. Como estudiante, solicitarlo del 08/12 al 09/12.</td>
+      <td>La solicitud se rechaza con un mensaje claro y no se guarda.</td>
+      <td class="ok">Correcto. Aparece «El equipo ya está prestado en esas fechas. Elige otras.». Con fechas libres (Router, del 10/12 al 12/12) la solicitud queda «Pendiente».</td></tr>
+  <tr><td>3</td><td>Foto en Cloudinary y favorito local</td>
+      <td>Como encargado: editar el Router Cisco, elegir una foto de la galería y guardar. Marcarlo como favorito. Cerrar y reabrir la app.</td>
+      <td>La foto se sube y se ve en el catálogo y en el detalle. El favorito sigue guardado.</td>
+      <td class="ok">Correcto. Aparecen «Foto subida a Cloudinary.» y «Equipo guardado en la nube.», y la foto se ve como avatar. Tras reinstalar, el favorito sigue en la pestaña Favoritos.</td></tr>
+</table>
+<p>Además, <code>flutter test</code> ejecuta 24 pruebas automáticas, todas
+aprobadas. Cubren validaciones, el modelo de equipo, los estados de préstamo,
+los favoritos en SQLite, la subida a Cloudinary con un cliente HTTP simulado,
+la agrupación del mapa y la pantalla de login.</p>
+
+</body>
+</html>

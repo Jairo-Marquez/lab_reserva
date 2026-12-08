@@ -56,7 +56,11 @@ class _SolicitudPrestamoViewState extends State<SolicitudPrestamoView> {
     }
     context.read<PrestamosViewModel>().agregar(prestamo);
     mostrarMensaje(context, 'Solicitud enviada. El encargado la revisará.');
-    context.go('/prestamos');
+    // Se cierra el formulario para que la pestaña Catálogo no lo conserve
+    // abierto (evita enviar la misma solicitud dos veces).
+    final router = GoRouter.of(context);
+    router.pop();
+    router.go('/prestamos');
   }
 
   Future<void> _elegirFecha(
@@ -76,7 +80,12 @@ class _SolicitudPrestamoViewState extends State<SolicitudPrestamoView> {
       cancelText: 'Cancelar',
       confirmText: 'Aceptar',
     );
-    if (campo.mounted && fecha != null) campo.didChange(fecha);
+    if (!campo.mounted || fecha == null) return;
+    campo.didChange(fecha);
+    // Si ya se mostró un error, se vuelve a validar para quitarlo al corregir.
+    for (final clave in [_inicioKey, _devolucionKey]) {
+      if (clave.currentState?.hasError ?? false) clave.currentState!.validate();
+    }
   }
 
   Widget _campoFecha({

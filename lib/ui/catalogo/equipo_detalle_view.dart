@@ -1,9 +1,12 @@
 import 'package:go_router/go_router.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/formato.dart';
 import '../favoritos/favoritos_viewmodel.dart';
+import '../mapa/mapa_osm.dart';
+import '../widgets/foto_equipo.dart';
 import '../sesion/sesion_viewmodel.dart';
 import '../widgets/estado_equipo_chip.dart';
 import 'catalogo_viewmodel.dart';
@@ -115,6 +118,10 @@ class EquipoDetalleView extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 16),
+          if (equipo.fotoUrl case final url?) ...[
+            FotoEquipo(url: url),
+            const SizedBox(height: 8),
+          ],
           _Dato(icono: Icons.qr_code, titulo: 'Código', valor: equipo.codigo),
           _Dato(
             icono: Icons.category_outlined,
@@ -146,6 +153,25 @@ class EquipoDetalleView extends StatelessWidget {
                   ? 'Ya está prestado en esas fechas.'
                   : 'Libre en esas fechas.',
             ),
+          if (equipo.tieneUbicacion) ...[
+            const SizedBox(height: 8),
+            Text('Dónde recogerlo', style: tema.textTheme.titleSmall),
+            const SizedBox(height: 8),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: SizedBox(
+                height: 200,
+                child: MapaOsm(
+                  centro: LatLng(equipo.latitud!, equipo.longitud!),
+                  zoom: 18,
+                  interactivo: false,
+                  marcadores: [pin(LatLng(equipo.latitud!, equipo.longitud!))],
+                ),
+              ),
+            ),
+          ],
+          // Espacio para que el botón flotante no tape el contenido.
+          const SizedBox(height: 80),
         ],
       ),
     );
