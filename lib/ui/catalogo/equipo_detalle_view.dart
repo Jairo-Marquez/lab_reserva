@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/formato.dart';
+import '../favoritos/favoritos_viewmodel.dart';
 import '../sesion/sesion_viewmodel.dart';
 import '../widgets/estado_equipo_chip.dart';
 import 'catalogo_viewmodel.dart';
@@ -59,6 +60,7 @@ class EquipoDetalleView extends StatelessWidget {
     }
 
     final tema = Theme.of(context);
+    final esFavorito = context.watch<FavoritosViewModel>().esFavorito(equipoId);
     final rango = vm.rango;
     final ocupado = vm.ocupado(equipo);
 
@@ -74,6 +76,18 @@ class EquipoDetalleView extends StatelessWidget {
       appBar: AppBar(
         title: Text(equipo.nombre),
         actions: [
+          IconButton(
+            tooltip: esFavorito
+                ? 'Quitar de favoritos'
+                : 'Guardar en favoritos',
+            icon: Icon(esFavorito ? Icons.favorite : Icons.favorite_outline),
+            onPressed: () async {
+              final mensaje = await context.read<FavoritosViewModel>().alternar(
+                equipo,
+              );
+              if (context.mounted) mostrarMensaje(context, mensaje);
+            },
+          ),
           if (esEncargado) ...[
             IconButton(
               tooltip: 'Editar',
