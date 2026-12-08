@@ -63,6 +63,14 @@ class EquipoDetalleView extends StatelessWidget {
     final ocupado = vm.ocupado(equipo);
 
     return Scaffold(
+      floatingActionButton: !esEncargado && equipo.habilitado
+          ? FloatingActionButton.extended(
+              onPressed: () =>
+                  context.push('/catalogo/equipo/$equipoId/solicitar'),
+              icon: const Icon(Icons.assignment_add),
+              label: const Text('Solicitar préstamo'),
+            )
+          : null,
       appBar: AppBar(
         title: Text(equipo.nombre),
         actions: [

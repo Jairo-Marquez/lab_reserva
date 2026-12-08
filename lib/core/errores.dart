@@ -27,6 +27,15 @@ String mensajeDeError(Object error) {
     if (error.code == '23503') {
       return 'El equipo tiene préstamos registrados; márcalo como «De baja».';
     }
+    if (error.code == '23P01') {
+      return 'El equipo ya está prestado en esas fechas.';
+    }
+    if (error.code == '23514') {
+      return 'Algún dato no es válido. Revisa el formulario.';
+    }
+    if (error.code == 'PGRST116') {
+      return 'No se encontró el registro o no tienes permiso para cambiarlo.';
+    }
     if (error.code == '42501') {
       return 'No tienes permiso para realizar esta acción.';
     }

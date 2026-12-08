@@ -1,56 +1,81 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
-class SolicitudPrestamoPage extends StatefulWidget {
-  const SolicitudPrestamoPage({super.key});
+import '../../core/formato.dart';
+import '../../data/models/equipo.dart';
+import '../catalogo/catalogo_viewmodel.dart';
+import '../widgets/estado_equipo_chip.dart';
+import 'prestamos_viewmodel.dart';
+import 'solicitud_prestamo_viewmodel.dart';
+
+/// Solicitud de préstamo (ruta /catalogo/equipo/:id/solicitar).
+///
+/// Parte de la pantalla inicial de Santiago Soria (Tarea 1): el formulario
+/// con equipo, fecha de inicio y fecha de devolución, y el resumen antes de
+/// confirmar. Ahora usa los equipos reales y guarda la solicitud en Supabase.
+class SolicitudPrestamoView extends StatefulWidget {
+  const SolicitudPrestamoView({super.key, required this.equipoId});
+
+  final int equipoId;
 
   @override
-  State<SolicitudPrestamoPage> createState() => _SolicitudPrestamoPageState();
+  State<SolicitudPrestamoView> createState() => _SolicitudPrestamoViewState();
 }
 
-class _SolicitudPrestamoPageState extends State<SolicitudPrestamoPage> {
-  static const _equipos = ['Arduino Uno', 'Multímetro digital'];
-
+class _SolicitudPrestamoViewState extends State<SolicitudPrestamoView> {
   final _formKey = GlobalKey<FormState>();
-  final _equipoKey = GlobalKey<FormFieldState<String>>();
   final _inicioKey = GlobalKey<FormFieldState<DateTime>>();
   final _devolucionKey = GlobalKey<FormFieldState<DateTime>>();
 
-  ({String equipo, DateTime inicio, DateTime devolucion})? _resumen;
+  late int _equipoId = widget.equipoId;
+  ({Equipo equipo, DateTime inicio, DateTime devolucion})? _resumen;
 
-  String _formatearFecha(DateTime fecha) {
-    final dia = fecha.day.toString().padLeft(2, '0');
-    final mes = fecha.month.toString().padLeft(2, '0');
-    return '$dia/$mes/${fecha.year}';
-  }
-
-  void _revisarSolicitud() {
+  void _revisarSolicitud(List<Equipo> equipos) {
     if (!_formKey.currentState!.validate()) return;
-
     setState(() {
       _resumen = (
-        equipo: _equipoKey.currentState!.value!,
+        equipo: equipos.firstWhere((e) => e.id == _equipoId),
         inicio: _inicioKey.currentState!.value!,
         devolucion: _devolucionKey.currentState!.value!,
       );
     });
   }
 
+  Future<void> _enviar(SolicitudPrestamoViewModel vm) async {
+    final resumen = _resumen!;
+    final prestamo = await vm.enviar(
+      equipoId: resumen.equipo.id!,
+      inicio: resumen.inicio,
+      devolucion: resumen.devolucion,
+    );
+    if (!mounted) return;
+    if (prestamo == null) {
+      mostrarMensaje(context, vm.error ?? 'No se pudo enviar la solicitud.');
+      return;
+    }
+    context.read<PrestamosViewModel>().agregar(prestamo);
+    mostrarMensaje(context, 'Solicitud enviada. El encargado la revisará.');
+    context.go('/prestamos');
+  }
+
   Future<void> _elegirFecha(
     FormFieldState<DateTime> campo,
     String etiqueta,
+    DateTime hoy,
   ) async {
+    final primero = DateUtils.dateOnly(hoy);
+    final inicial = campo.value ?? _inicioKey.currentState?.value ?? primero;
     final fecha = await showDatePicker(
       context: context,
-      initialDate:
-          campo.value ?? _inicioKey.currentState?.value ?? DateTime.now(),
-      firstDate: DateTime(1900),
-      lastDate: DateTime(2100, 12, 31),
+      initialDate: inicial.isBefore(primero) ? primero : inicial,
+      firstDate: primero,
+      lastDate: primero.add(const Duration(days: 365)),
       initialEntryMode: DatePickerEntryMode.calendarOnly,
       helpText: etiqueta,
       cancelText: 'Cancelar',
       confirmText: 'Aceptar',
     );
-
     if (campo.mounted && fecha != null) campo.didChange(fecha);
   }
 
@@ -58,18 +83,18 @@ class _SolicitudPrestamoPageState extends State<SolicitudPrestamoPage> {
     required GlobalKey<FormFieldState<DateTime>> key,
     required String etiqueta,
     required FormFieldValidator<DateTime> validator,
+    required DateTime hoy,
   }) {
     return FormField<DateTime>(
       key: key,
       validator: validator,
       builder: (campo) {
         final fecha = campo.value;
-
         return Semantics(
           button: true,
           child: InkWell(
             borderRadius: BorderRadius.circular(4),
-            onTap: () => _elegirFecha(campo, etiqueta),
+            onTap: () => _elegirFecha(campo, etiqueta, hoy),
             child: InputDecorator(
               decoration: InputDecoration(
                 labelText: etiqueta,
@@ -79,7 +104,7 @@ class _SolicitudPrestamoPageState extends State<SolicitudPrestamoPage> {
                 errorMaxLines: 2,
               ),
               child: Text(
-                fecha == null ? 'Elegir fecha' : _formatearFecha(fecha),
+                fecha == null ? 'Elegir fecha' : formatearFecha(fecha),
               ),
             ),
           ),
@@ -90,13 +115,15 @@ class _SolicitudPrestamoPageState extends State<SolicitudPrestamoPage> {
 
   @override
   Widget build(BuildContext context) {
+    final vm = context.watch<SolicitudPrestamoViewModel>();
+    final equipos = [
+      for (final e in context.watch<CatalogoViewModel>().equipos)
+        if (e.habilitado) e,
+    ];
     final resumen = _resumen;
 
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-        title: const Text('Solicitud de préstamo'),
-      ),
+      appBar: AppBar(title: const Text('Solicitud de préstamo')),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
@@ -111,24 +138,31 @@ class _SolicitudPrestamoPageState extends State<SolicitudPrestamoPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    DropdownButtonFormField<String>(
-                      key: _equipoKey,
+                    DropdownButtonFormField<int>(
+                      initialValue: equipos.any((e) => e.id == _equipoId)
+                          ? _equipoId
+                          : null,
+                      isExpanded: true,
                       decoration: const InputDecoration(
                         labelText: 'Equipo',
                         border: OutlineInputBorder(),
                       ),
                       items: [
-                        for (final equipo in _equipos)
-                          DropdownMenuItem(value: equipo, child: Text(equipo)),
+                        for (final equipo in equipos)
+                          DropdownMenuItem(
+                            value: equipo.id,
+                            child: Text('${equipo.nombre} (${equipo.codigo})'),
+                          ),
                       ],
-                      onChanged: (_) {},
-                      validator: (equipo) =>
-                          equipo == null ? 'Selecciona un equipo.' : null,
+                      onChanged: (id) => setState(() => _equipoId = id!),
+                      validator: (id) =>
+                          id == null ? 'Selecciona un equipo.' : null,
                     ),
                     const SizedBox(height: 16),
                     _campoFecha(
                       key: _inicioKey,
                       etiqueta: 'Fecha de inicio',
+                      hoy: vm.hoy,
                       validator: (fecha) => fecha == null
                           ? 'Selecciona la fecha de inicio.'
                           : null,
@@ -137,6 +171,7 @@ class _SolicitudPrestamoPageState extends State<SolicitudPrestamoPage> {
                     _campoFecha(
                       key: _devolucionKey,
                       etiqueta: 'Fecha de devolución',
+                      hoy: vm.hoy,
                       validator: (fecha) {
                         if (fecha == null) {
                           return 'Selecciona la fecha de devolución.';
@@ -145,12 +180,18 @@ class _SolicitudPrestamoPageState extends State<SolicitudPrestamoPage> {
                         if (inicio != null && fecha.isBefore(inicio)) {
                           return 'La devolución debe ser el mismo día del inicio o posterior.';
                         }
+                        if (inicio != null &&
+                            fecha.difference(inicio).inDays > 30) {
+                          return 'Un préstamo dura como máximo 30 días.';
+                        }
                         return null;
                       },
                     ),
                     const SizedBox(height: 24),
-                    FilledButton(
-                      onPressed: _revisarSolicitud,
+                    OutlinedButton(
+                      onPressed: vm.enviando
+                          ? null
+                          : () => _revisarSolicitud(equipos),
                       child: const Text('Revisar solicitud'),
                     ),
                     if (resumen != null) ...[
@@ -162,20 +203,34 @@ class _SolicitudPrestamoPageState extends State<SolicitudPrestamoPage> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Solicitud de ejemplo',
+                                'Resumen de la solicitud',
                                 style: Theme.of(context).textTheme.titleMedium,
                               ),
                               const SizedBox(height: 8),
-                              Text('Equipo: ${resumen.equipo}'),
+                              Text('Equipo: ${resumen.equipo.nombre}'),
                               Text(
-                                'Inicio: ${_formatearFecha(resumen.inicio)}',
+                                'Laboratorio: ${resumen.equipo.laboratorio}',
                               ),
+                              Text('Inicio: ${formatearFecha(resumen.inicio)}'),
                               Text(
-                                'Devolución: ${_formatearFecha(resumen.devolucion)}',
+                                'Devolución: ${formatearFecha(resumen.devolucion)}',
                               ),
                             ],
                           ),
                         ),
+                      ),
+                      const SizedBox(height: 16),
+                      FilledButton.icon(
+                        onPressed: vm.enviando ? null : () => _enviar(vm),
+                        icon: vm.enviando
+                            ? const SizedBox.square(
+                                dimension: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.send_outlined),
+                        label: const Text('Enviar solicitud'),
                       ),
                     ],
                   ],
