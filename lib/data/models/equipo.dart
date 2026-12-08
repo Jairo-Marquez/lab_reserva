@@ -8,6 +8,9 @@ class Equipo {
     required this.laboratorio,
     this.descripcion = '',
     this.estado = estadoDisponible,
+    this.fotoUrl,
+    this.latitud,
+    this.longitud,
   });
 
   factory Equipo.fromMap(Map<String, dynamic> fila) => Equipo(
@@ -18,6 +21,9 @@ class Equipo {
     laboratorio: fila['laboratorio'] as String,
     descripcion: (fila['descripcion'] as String?) ?? '',
     estado: fila['estado'] as String,
+    fotoUrl: fila['foto_url'] as String?,
+    latitud: (fila['latitud'] as num?)?.toDouble(),
+    longitud: (fila['longitud'] as num?)?.toDouble(),
   );
 
   static const estadoDisponible = 'disponible';
@@ -35,7 +41,16 @@ class Equipo {
   final String descripcion;
   final String estado;
 
+  /// Foto subida a Cloudinary (URL https pública), o null.
+  final String? fotoUrl;
+
+  /// Dónde se recoge el equipo, para el mapa OSM. Ambas o ninguna.
+  final double? latitud;
+  final double? longitud;
+
   bool get habilitado => estado == estadoDisponible;
+
+  bool get tieneUbicacion => latitud != null && longitud != null;
 
   String get estadoLegible => estados[estado] ?? estado;
 
@@ -47,6 +62,9 @@ class Equipo {
     'laboratorio': laboratorio.trim(),
     'descripcion': descripcion.trim(),
     'estado': estado,
+    'foto_url': fotoUrl,
+    'latitud': latitud,
+    'longitud': longitud,
   };
 }
 
@@ -66,4 +84,17 @@ List<Equipo> filtrarEquipos(
               equipo.laboratorio.toLowerCase().contains(busqueda)))
         equipo,
   ];
+}
+
+/// Agrupa los equipos con ubicación por punto del mapa (un marcador por
+/// laboratorio aunque tenga varios equipos).
+Map<(double, double), List<Equipo>> agruparPorUbicacion(List<Equipo> equipos) {
+  final grupos = <(double, double), List<Equipo>>{};
+  for (final equipo in equipos) {
+    if (!equipo.tieneUbicacion) continue;
+    grupos
+        .putIfAbsent((equipo.latitud!, equipo.longitud!), () => [])
+        .add(equipo);
+  }
+  return grupos;
 }

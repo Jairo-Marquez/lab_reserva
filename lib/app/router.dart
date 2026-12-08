@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../data/repositories/auth_repository.dart';
 import '../data/repositories/catalogo_repository.dart';
+import '../data/repositories/fotos_repository.dart';
 import '../data/repositories/prestamos_repository.dart';
 import '../ui/auth/login_view.dart';
 import '../ui/auth/login_viewmodel.dart';
@@ -14,6 +15,7 @@ import '../ui/catalogo/equipo_form_view.dart';
 import '../ui/catalogo/equipo_form_viewmodel.dart';
 import '../ui/favoritos/favoritos_view.dart';
 import '../ui/favoritos/favoritos_viewmodel.dart';
+import '../ui/mapa/mapa_view.dart';
 import '../ui/prestamos/prestamos_view.dart';
 import '../ui/prestamos/prestamos_viewmodel.dart';
 import '../ui/prestamos/solicitud_prestamo_view.dart';
@@ -65,6 +67,7 @@ GoRouter crearRouter(SesionViewModel sesion) {
                     builder: (context, _) => ChangeNotifierProvider(
                       create: (context) => EquipoFormViewModel(
                         context.read<CatalogoRepository>(),
+                        context.read<FotosRepository>(),
                       ),
                       child: const EquipoFormView(),
                     ),
@@ -79,6 +82,7 @@ GoRouter crearRouter(SesionViewModel sesion) {
                         builder: (context, estado) => ChangeNotifierProvider(
                           create: (context) => EquipoFormViewModel(
                             context.read<CatalogoRepository>(),
+                            context.read<FotosRepository>(),
                             original: context.read<CatalogoViewModel>().equipo(
                               _id(estado),
                             ),
@@ -100,6 +104,11 @@ GoRouter crearRouter(SesionViewModel sesion) {
                   ),
                 ],
               ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(path: '/mapa', builder: (context, _) => const MapaView()),
             ],
           ),
           StatefulShellBranch(
@@ -173,6 +182,11 @@ class _ConPestanasState extends State<_ConPestanas> {
             icon: Icon(Icons.inventory_2_outlined),
             selectedIcon: Icon(Icons.inventory_2),
             label: 'Catálogo',
+          ),
+          const NavigationDestination(
+            icon: Icon(Icons.map_outlined),
+            selectedIcon: Icon(Icons.map),
+            label: 'Mapa',
           ),
           NavigationDestination(
             icon: Badge(

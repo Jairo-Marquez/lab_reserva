@@ -215,7 +215,12 @@ class TarjetaEquipo extends StatelessWidget {
     return Card(
       child: ListTile(
         onTap: onTap,
-        leading: const CircleAvatar(child: Icon(Icons.memory)),
+        leading: CircleAvatar(
+          foregroundImage: equipo.fotoUrl == null
+              ? null
+              : NetworkImage(equipo.fotoUrl!),
+          child: const Icon(Icons.memory),
+        ),
         title: Text(equipo.nombre),
         subtitle: Text(
           '${equipo.codigo} · ${equipo.categoria}\n${equipo.laboratorio}',

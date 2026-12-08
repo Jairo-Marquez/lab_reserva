@@ -1,4 +1,6 @@
 {
   "SUPABASE_URL": "https://TU-PROYECTO.supabase.co",
-  "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_..."
+  "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_...",
+  "CLOUDINARY_CLOUD_NAME": "tu-cloud-name",
+  "CLOUDINARY_UPLOAD_PRESET": "lab_reserva_sin_firma"
 }
