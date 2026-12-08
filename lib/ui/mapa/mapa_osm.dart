@@ -75,13 +75,22 @@ Marker pin(LatLng punto, {Color? color, String? texto, VoidCallback? onTap}) =>
             ),
             if (texto != null)
               Positioned(
-                top: 7,
-                child: Text(
-                  texto,
-                  style: const TextStyle(
+                top: 6,
+                child: Container(
+                  width: 20,
+                  height: 20,
+                  alignment: Alignment.center,
+                  decoration: const BoxDecoration(
                     color: Colors.white,
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Text(
+                    texto,
+                    style: TextStyle(
+                      color: color ?? Colors.red.shade700,
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
               ),
