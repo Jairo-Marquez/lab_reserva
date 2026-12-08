@@ -49,3 +49,6 @@ app.*.map.json
 
 # Configuración local de Supabase (pedir los valores al Git Master)
 /config/supabase.json
+
+# PDF generado del informe
+docs/informe/*.pdf
