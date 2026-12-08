@@ -7,9 +7,11 @@ import 'app/router.dart';
 import 'core/supabase_config.dart';
 import 'data/repositories/auth_repository.dart';
 import 'data/repositories/catalogo_repository.dart';
+import 'data/repositories/favoritos_local_repository.dart';
 import 'data/repositories/perfil_repository.dart';
 import 'data/repositories/prestamos_repository.dart';
 import 'ui/catalogo/catalogo_viewmodel.dart';
+import 'ui/favoritos/favoritos_viewmodel.dart';
 import 'ui/prestamos/prestamos_viewmodel.dart';
 import 'ui/sesion/sesion_viewmodel.dart';
 
@@ -31,6 +33,7 @@ Future<void> main() async {
         Provider(create: (_) => PerfilRepository()),
         Provider(create: (_) => CatalogoRepository()),
         Provider(create: (_) => PrestamosRepository()),
+        Provider(create: (_) => FavoritosLocalRepository()),
         // Estado compartido entre pantallas (ViewModel).
         ChangeNotifierProvider(
           create: (context) => SesionViewModel(
@@ -45,6 +48,10 @@ Future<void> main() async {
         ChangeNotifierProvider(
           create: (context) =>
               PrestamosViewModel(context.read<PrestamosRepository>()),
+        ),
+        ChangeNotifierProvider(
+          create: (context) =>
+              FavoritosViewModel(context.read<FavoritosLocalRepository>()),
         ),
       ],
       child: const LabReservaApp(),

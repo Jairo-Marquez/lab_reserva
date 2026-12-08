@@ -12,6 +12,8 @@ import '../ui/catalogo/catalogo_viewmodel.dart';
 import '../ui/catalogo/equipo_detalle_view.dart';
 import '../ui/catalogo/equipo_form_view.dart';
 import '../ui/catalogo/equipo_form_viewmodel.dart';
+import '../ui/favoritos/favoritos_view.dart';
+import '../ui/favoritos/favoritos_viewmodel.dart';
 import '../ui/prestamos/prestamos_view.dart';
 import '../ui/prestamos/prestamos_viewmodel.dart';
 import '../ui/prestamos/solicitud_prestamo_view.dart';
@@ -108,6 +110,14 @@ GoRouter crearRouter(SesionViewModel sesion) {
               ),
             ],
           ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/favoritos',
+                builder: (context, _) => const FavoritosView(),
+              ),
+            ],
+          ),
         ],
       ),
     ],
@@ -140,6 +150,7 @@ class _ConPestanasState extends State<_ConPestanas> {
       if (usuario == null || !mounted) return;
       context.read<CatalogoViewModel>().cargarPara(usuario);
       context.read<PrestamosViewModel>().cargarPara(usuario);
+      context.read<FavoritosViewModel>().cargarPara(usuario);
     });
   }
 
@@ -171,6 +182,11 @@ class _ConPestanasState extends State<_ConPestanas> {
             ),
             selectedIcon: const Icon(Icons.assignment),
             label: 'Préstamos',
+          ),
+          const NavigationDestination(
+            icon: Icon(Icons.favorite_outline),
+            selectedIcon: Icon(Icons.favorite),
+            label: 'Favoritos',
           ),
         ],
       ),
