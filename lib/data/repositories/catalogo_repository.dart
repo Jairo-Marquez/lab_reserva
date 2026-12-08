@@ -1,7 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/formato.dart';
-import 'equipo.dart';
+import '../models/equipo.dart';
 
 /// Lectura y escritura del catálogo en Supabase.
 /// Los permisos los controla RLS: solo el encargado puede escribir.

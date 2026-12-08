@@ -1,48 +1,26 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
-import '../../core/errores.dart';
 import '../../core/formato.dart';
-import 'catalogo_page.dart';
-import 'catalogo_repository.dart';
-import 'equipo.dart';
-import 'equipo_form_page.dart';
+import '../sesion/sesion_viewmodel.dart';
+import '../widgets/estado_equipo_chip.dart';
+import 'catalogo_viewmodel.dart';
 
-/// Ficha de un equipo. El encargado puede editarlo o eliminarlo.
-/// Devuelve `true` al cerrar si el equipo cambió.
-class EquipoDetallePage extends StatefulWidget {
-  const EquipoDetallePage({
-    super.key,
-    required this.equipo,
-    required this.esEncargado,
-    this.rango,
-    this.ocupado,
-  });
+/// Ficha de un equipo (ruta /catalogo/equipo/:id).
+/// El encargado puede editarlo o eliminarlo.
+class EquipoDetalleView extends StatelessWidget {
+  const EquipoDetalleView({super.key, required this.equipoId});
 
-  final Equipo equipo;
-  final bool esEncargado;
-  final DateTimeRange? rango;
-  final bool? ocupado;
+  final int equipoId;
 
-  @override
-  State<EquipoDetallePage> createState() => _EquipoDetallePageState();
-}
-
-class _EquipoDetallePageState extends State<EquipoDetallePage> {
-  Equipo get _equipo => widget.equipo;
-
-  Future<void> _editar() async {
-    final guardado = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => EquipoFormPage(equipo: _equipo)),
-    );
-    if (guardado == true && mounted) Navigator.of(context).pop(true);
-  }
-
-  Future<void> _eliminar() async {
+  Future<void> _eliminar(BuildContext context, CatalogoViewModel vm) async {
+    final equipo = vm.equipo(equipoId)!;
     final confirmado = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Eliminar equipo'),
-        content: Text('¿Eliminar «${_equipo.nombre}» del catálogo?'),
+        content: Text('¿Eliminar «${equipo.nombre}» del catálogo?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -55,36 +33,50 @@ class _EquipoDetallePageState extends State<EquipoDetallePage> {
         ],
       ),
     );
-    if (confirmado != true || !mounted) return;
-    try {
-      await CatalogoRepository().eliminar(_equipo.id!);
-      if (mounted) Navigator.of(context).pop(true);
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(mensajeDeError(error))));
+    if (confirmado != true || !context.mounted) return;
+    final error = await vm.eliminar(equipo);
+    if (!context.mounted) return;
+    if (error != null) {
+      mostrarMensaje(context, error);
+    } else {
+      context.pop();
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final vm = context.watch<CatalogoViewModel>();
+    final esEncargado = context.watch<SesionViewModel>().esEncargado;
+    final equipo = vm.equipo(equipoId);
+
+    if (equipo == null) {
+      return Scaffold(
+        appBar: AppBar(),
+        body: vm.cargando
+            ? const Center(child: CircularProgressIndicator())
+            : const Center(child: Text('El equipo ya no existe.')),
+      );
+    }
+
     final tema = Theme.of(context);
-    final rango = widget.rango;
+    final rango = vm.rango;
+    final ocupado = vm.ocupado(equipo);
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(_equipo.nombre),
+        title: Text(equipo.nombre),
         actions: [
-          if (widget.esEncargado) ...[
+          if (esEncargado) ...[
             IconButton(
               tooltip: 'Editar',
               icon: const Icon(Icons.edit_outlined),
-              onPressed: _editar,
+              onPressed: () =>
+                  context.push('/catalogo/equipo/$equipoId/editar'),
             ),
             IconButton(
               tooltip: 'Eliminar',
               icon: const Icon(Icons.delete_outline),
-              onPressed: _eliminar,
+              onPressed: () => _eliminar(context, vm),
             ),
           ],
         ],
@@ -95,43 +87,40 @@ class _EquipoDetallePageState extends State<EquipoDetallePage> {
           Row(
             children: [
               Expanded(
-                child: Text(
-                  _equipo.nombre,
-                  style: tema.textTheme.headlineSmall,
-                ),
+                child: Text(equipo.nombre, style: tema.textTheme.headlineSmall),
               ),
-              EstadoEquipoChip(equipo: _equipo, ocupado: widget.ocupado),
+              EstadoEquipoChip(equipo: equipo, ocupado: ocupado),
             ],
           ),
           const SizedBox(height: 16),
-          _Dato(icono: Icons.qr_code, titulo: 'Código', valor: _equipo.codigo),
+          _Dato(icono: Icons.qr_code, titulo: 'Código', valor: equipo.codigo),
           _Dato(
             icono: Icons.category_outlined,
             titulo: 'Categoría',
-            valor: _equipo.categoria,
+            valor: equipo.categoria,
           ),
           _Dato(
             icono: Icons.location_on_outlined,
             titulo: 'Laboratorio',
-            valor: _equipo.laboratorio,
+            valor: equipo.laboratorio,
           ),
           _Dato(
             icono: Icons.info_outline,
             titulo: 'Estado',
-            valor: _equipo.estadoLegible,
+            valor: equipo.estadoLegible,
           ),
-          if (_equipo.descripcion.isNotEmpty)
+          if (equipo.descripcion.isNotEmpty)
             _Dato(
               icono: Icons.notes,
               titulo: 'Descripción',
-              valor: _equipo.descripcion,
+              valor: equipo.descripcion,
             ),
-          if (rango != null && _equipo.habilitado)
+          if (rango != null && equipo.habilitado)
             _Dato(
               icono: Icons.date_range,
               titulo:
                   'Del ${formatearFecha(rango.start)} al ${formatearFecha(rango.end)}',
-              valor: widget.ocupado == true
+              valor: ocupado == true
                   ? 'Ya está prestado en esas fechas.'
                   : 'Libre en esas fechas.',
             ),
